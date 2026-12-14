@@ -18,7 +18,7 @@ FEE = float(os.environ.get("FEE", "0.02"))
 PORT = int(os.environ.get("PORT", "8080"))
 HOST = os.environ.get("RAILWAY_PUBLIC_DOMAIN", "studio18-production.up.railway.app")
 MINI_APP_URL = os.environ.get("MINI_APP_URL", "https://" + HOST)
-CRYPTO_API = "https://api.cryptobot.pro/bot" + CRYPTOBOT_TOKEN
+CRYPTO_API = "https://pay.crypt.bot/api/" + CRYPTOBOT_TOKEN
 
 DB = sqlite3.connect("app.db", check_same_thread=False)
 DB.execute("CREATE TABLE IF NOT EXISTS users (uid INTEGER PRIMARY KEY, balance REAL DEFAULT 0)")
@@ -140,7 +140,11 @@ async def main():
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", PORT).start()
-    await crypto_get("/setWebhook?url=https://" + HOST + "/cryptobot")
+        try:
+        await crypto_get("/setWebhook?url=https://" + HOST + "/cryptobot")
+    except Exception as e:
+        print("webhook not set:", e)
+
     await dp.start_polling(bot)
 
 
