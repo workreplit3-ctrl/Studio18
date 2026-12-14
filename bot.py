@@ -177,10 +177,12 @@ async def health(request):
 
 async def set_cryptobot_webhook():
     url = PUBLIC_URL + "/cryptobot"
+    headers = {"Crypto-Pay-API-Token": CRYPTO_TOKEN}
     async with aiohttp.ClientSession() as s:
-        async with s.post(CB_API + "/setWebhook",
-                         json={"url": url},
-                         headers={"Crypto-Pay-API-Token": CRYPTO_TOKEN}) as r:
+        # CryptoBot takes setWebhook as GET with query params
+        async with s.get(CB_API + "/setWebhook",
+                        params={"url": url},
+                        headers=headers) as r:
             print("setWebhook", r.status, await r.text())
 
 
@@ -194,6 +196,11 @@ async def main():
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", PORT).start()
     print("server up on", PORT)
+    try:
+        await bot.delete_webhook(drop_pending_updates=True)
+        print("telegram webhook dropped, using polling")
+    except Exception as e:
+        print("delete_webhook skipped:", e)
     try:
         await set_cryptobot_webhook()
     except Exception as e:
