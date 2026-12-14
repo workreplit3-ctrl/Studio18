@@ -193,7 +193,11 @@ async def main():
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", PORT).start()
-    await set_cryptobot_webhook()
+    print("server up on", PORT)
+    try:
+        await set_cryptobot_webhook()
+    except Exception as e:
+        print("cryptobot webhook skipped:", e)
     await dp.start_polling(bot)
 
 
