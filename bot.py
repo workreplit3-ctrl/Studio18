@@ -1,3 +1,5 @@
+# -*- coding: utf-8 -*-
+"""
 Backend for Railway: Telegram bot + CryptoBot payments + Replicate generations.
 98% of a payment goes to the user balance, 2% to the owner TON wallet.
 No nested functions, no fancy indentation - only top-level defs and one async main.
