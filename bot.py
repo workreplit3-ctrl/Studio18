@@ -1,17 +1,7 @@
 # -*- coding: utf-8 -*-
-"""
-Backend for Railway: Telegram bot + CryptoBot payments + Replicate generations.
-98% of a payment goes to the user balance, 2% to the owner TON wallet.
-No nested functions, no fancy indentation - only top-level defs and one async main.
-"""
-
-import asyncio
-import os
-import time
-import aiohttp
+import asyncio, os, time, aiohttp
 from aiogram import Bot, Dispatcher, F
-from aiogram.types import (Message, InlineKeyboardMarkup,
-                           InlineKeyboardButton, WebAppInfo)
+from aiogram.types import (InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo)
 from aiogram.filters import CommandStart
 from aiohttp import web
 
@@ -24,15 +14,8 @@ if not PUBLIC_URL.startswith("http"):
     PUBLIC_URL = "https://" + PUBLIC_URL
 FEE = float(os.environ.get("FEE", "0.02"))
 PORT = int(os.environ.get("PORT", "8080"))
-
 CB_API = "https://pay.crypt.bot/api"
 RP_API = "https://api.replicate.com/v1"
-
-PACKAGES = [
-    ("50 gens", "5", 50),
-    ("300 gens", "25", 300),
-    ("1000 gens", "70", 1000),
-]
 
 MODELS = {
     "strip": "black-forest-labs/flux-kontext-pro",
@@ -43,45 +26,32 @@ MODELS = {
     "shorts": "black-forest-labs/flux-schnell",
     "prompt": "black-forest-labs/flux-schnell",
 }
-
 balances = {}
 free_used = set()
 pending = {}
 
-
 def add_balance(uid, n):
     balances[uid] = balances.get(uid, 0) + n
 
-
 async def cb_request(method, **data):
-    url = CB_API + "/" + method
     async with aiohttp.ClientSession() as s:
-        async with s.post(url, json=data,
-                         headers={"Crypto-Pay-API-Token": CRYPTO_TOKEN}) as r:
+        async with s.post(CB_API + "/" + method, json=data,
+                          headers={"Crypto-Pay-API-Token": CRYPTO_TOKEN}) as r:
             return await r.json()
 
-
 async def create_invoice(amount_usdt, desc, uid, gens):
-    res = await cb_request("createInvoice",
-                           asset="usdt",
-                           amount=amount_usdt,
-                           description=desc,
-                           expires_in=900)
+    res = await cb_request("createInvoice", asset="usdt", amount=amount_usdt,
+                           description=desc, expires_in=900)
     inv = res["result"]
     pending[str(inv["invoice_id"])] = (uid, gens, float(amount_usdt))
     return inv["bot_app_url"]
-
 
 async def send_fee(uid, amount_usdt):
     fee = round(amount_usdt * FEE, 4)
     if fee <= 0:
         return
-    await cb_request("payouts",
-                     asset="usdt",
-                     amount=str(fee),
-                     wallet=WALLET,
+    await cb_request("payouts", asset="usdt", amount=str(fee), wallet=WALLET,
                      spend_id="fee_%s_%s" % (uid, int(time.time())))
-
 
 async def replicate_run(tool, prompt, image_url):
     model = MODELS[tool]
@@ -89,59 +59,31 @@ async def replicate_run(tool, prompt, image_url):
     if image_url:
         payload["input"]["image"] = image_url
     async with aiohttp.ClientSession() as s:
-        async with s.post(RP_API + "/models/" + model + "/predictions",
-                          json=payload,
+        async with s.post(RP_API + "/models/" + model + "/predictions", json=payload,
                           headers={"Authorization": "Token " + REPLICATE_TOKEN,
                                    "Prefer": "wait"}) as r:
             pred = await r.json()
     return pred.get("output")
 
-
 def main_kb():
-    rows = [[InlineKeyboardButton(text="Open studio",
-                                  web_app=WebAppInfo(url=PUBLIC_URL))]]
-    rows.append([InlineKeyboardButton(text="Free photo", callback_data="free")])
-    return InlineKeyboardMarkup(inline_keyboard=rows)
-
-
-def pay_kb():
-    rows = []
-    for name, amt, n in PACKAGES:
-        rows.append([InlineKeyboardButton(text=name + " - " + amt + " USDT",
-                                         callback_data="buy:" + amt + ":" + str(n))])
-    return InlineKeyboardMarkup(inline_keyboard=rows)
-
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Open studio", web_app=WebAppInfo(url=PUBLIC_URL))],
+        [InlineKeyboardButton(text="Free photo", callback_data="free")]])
 
 bot = Bot(BOT_TOKEN)
 dp = Dispatcher()
-
 
 @dp.message(CommandStart())
 async def start(m):
     await m.answer("AI 18+ studio. Tap Open studio.", reply_markup=main_kb())
 
-
 @dp.callback_query(F.data == "free")
 async def free(c):
     uid = c.from_user.id
     if uid in free_used:
-        await c.answer("Already used")
-        return
-    free_used.add(uid)
-    add_balance(uid, 1)
+        await c.answer("Already used"); return
+    free_used.add(uid); add_balance(uid, 1)
     await c.answer("Free photo added")
-
-
-@dp.callback_query(F.data.startswith("buy:"))
-async def buy(c):
-    parts = c.data.split(":")
-    amt = parts[1]
-    n = int(parts[2])
-    url = await create_invoice(amt, str(n) + " gens", c.from_user.id, n)
-    kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Pay", url=url)]])
-    await c.message.answer("Pay to get gens", reply_markup=kb)
-
 
 async def generate(uid, tool, prompt, image_url):
     if balances.get(uid, 0) <= 0:
@@ -149,7 +91,6 @@ async def generate(uid, tool, prompt, image_url):
     balances[uid] -= 1
     out = await replicate_run(tool, prompt, image_url)
     return {"result": out}
-
 
 async def webhook(request):
     data = await request.json()
@@ -162,20 +103,16 @@ async def webhook(request):
             await send_fee(uid, amount)
     return web.json_response({"ok": True})
 
-
 async def gen_endpoint(request):
     d = await request.json()
     return web.json_response(await generate(d["uid"], d["tool"], d["prompt"], d.get("image")))
-
 
 async def balance_endpoint(request):
     uid = int(request.query.get("uid", "0"))
     return web.json_response({"balance": balances.get(uid, 0)})
 
-
 async def health(request):
     return web.json_response({"ok": True})
-
 
 STUDIO_HTML = """<!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
@@ -226,29 +163,15 @@ document.getElementById('go').onclick=async()=>{
 };
 </script></body></html>"""
 
-
-INDEX_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
-
-
 async def studio(request):
-    try:
-        with open(INDEX_PATH, "r", encoding="utf-8") as f:
-            html = f.read()
-    except Exception:
-        html = STUDIO_HTML
-    return web.Response(text=html, content_type="text/html")
-
+    return web.Response(text=STUDIO_HTML, content_type="text/html")
 
 async def set_cryptobot_webhook():
     url = PUBLIC_URL + "/cryptobot"
-    headers = {"Crypto-Pay-API-Token": CRYPTO_TOKEN}
     async with aiohttp.ClientSession() as s:
-        # CryptoBot takes setWebhook as GET with query params
-        async with s.get(CB_API + "/setWebhook",
-                        params={"url": url},
-                        headers=headers) as r:
+        async with s.get(CB_API + "/setWebhook", params={"url": url},
+                         headers={"Crypto-Pay-API-Token": CRYPTO_TOKEN}) as r:
             print("setWebhook", r.status, await r.text())
-
 
 async def main():
     app = web.Application()
@@ -271,7 +194,6 @@ async def main():
     except Exception as e:
         print("cryptobot webhook skipped:", e)
     await dp.start_polling(bot)
-
 
 if __name__ == "__main__":
     asyncio.run(main())
