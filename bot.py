@@ -19,11 +19,11 @@ Studio18 - Telegram-бот + web API (исправленная версия).
 Запуск:
     pip install -r requirements.txt
     export BOT_TOKEN="123456:ABC..."            # @BotFather
-    export CRYPTOPAY_TOKEN="..."                # @CryptoBot -> Crypto Pay -> Create App
-    export REPLICATE_TOKEN="r8_..."             # replicate.com/account/api-tokens
-    export WALLET="UQ..."                       # TON-кошелёк владельца
-    export PUBLIC_URL="https://example.com"     # публичный HTTPS, без слэша в конце
-    export FEE_USER_ID="123456789"              # необязательно: автоперевод 2% владельцу
+    export CRYPTOBOT_TOKEN="..."               # @CryptoBot -> Crypto Pay -> Create App (именно CRYPTOBOT_TOKEN!)
+    export REPLICATE_TOKEN="r8_..."            # replicate.com/account/api-tokens
+    export WALLET="UQ..."                      # TON-кошелёк владельца
+    export PUBLIC_URL="https://example.com"    # публичный HTTPS, без слэша в конце
+    export FEE_USER_ID="123456789"             # необязательно: автоперевод 2% владельцу
     python bot.py
 """
 
@@ -56,17 +56,17 @@ def env(name: str, default: str = "") -> str:
     return (os.environ.get(name) or default).strip()
 
 
-REQUIRED = ("BOT_TOKEN", "CRYPTOPAY_TOKEN", "REPLICATE_TOKEN", "PUBLIC_URL")
+REQUIRED = ("BOT_TOKEN", "CRYPTOBOT_TOKEN", "REPLICATE_TOKEN", "PUBLIC_URL")
 missing = [name for name in REQUIRED if not env(name)]
 if missing:
     raise SystemExit(
         "[studio18] не заданы переменные окружения: "
         + ", ".join(missing)
-        + "\n[studio18] добавьте их в Secrets (Replit) или в .env и запустите снова."
+        + "\n[studio18] добавьте их в Variables (Railway) или в .env и запустите снова."
     )
 
 BOT_TOKEN = env("BOT_TOKEN")
-CRYPTOPAY_TOKEN = env("CRYPTOPAY_TOKEN")
+CRYPTOPAY_TOKEN = env("CRYPTOBOT_TOKEN")   # в Railway переменная называется CRYPTOBOT_TOKEN
 REPLICATE_TOKEN = env("REPLICATE_TOKEN")
 WALLET = env("WALLET")
 FEE_USER_ID = env("FEE_USER_ID")
