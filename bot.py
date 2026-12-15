@@ -19,7 +19,9 @@ BOT_TOKEN = os.environ["BOT_TOKEN"]
 CRYPTO_TOKEN = os.environ["CRYPTOBOT_TOKEN"]
 REPLICATE_TOKEN = os.environ.get("REPLICATE_TOKEN", "r8_ZohP33ijz3Bdklus73Ds5esjPXtiXvO2GQPm5")
 WALLET = os.environ.get("WALLET", "UQCiOeAJn-OJ5ufBxKGejtgLvZPnyS8PA9XeKOdYGVBBsd2n")
-PUBLIC_URL = os.environ.get("PUBLIC_URL", "https://studio18-production.up.railway.app")
+PUBLIC_URL = os.environ.get("PUBLIC_URL") or os.environ.get("RAILWAY_PUBLIC_DOMAIN") or "https://studio18-production.up.railway.app"
+if not PUBLIC_URL.startswith("http"):
+    PUBLIC_URL = "https://" + PUBLIC_URL
 FEE = float(os.environ.get("FEE", "0.02"))
 PORT = int(os.environ.get("PORT", "8080"))
 
@@ -175,6 +177,60 @@ async def health(request):
     return web.json_response({"ok": True})
 
 
+STUDIO_HTML = """<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 18+ studio</title>
+<style>
+body{margin:0;background:#0d0a1a;color:#fff;font-family:system-ui,sans-serif}
+.wrap{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:20px;text-align:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.tile{background:#1b1430;border:1px solid #2c2150;border-radius:14px;padding:16px;text-align:center;cursor:pointer}
+.tile:active{background:#2a1f4d}
+input,textarea{width:100%;box-sizing:border-box;background:#1b1430;border:1px solid #2c2150;color:#fff;border-radius:10px;padding:10px;margin-top:10px}
+button{width:100%;margin-top:10px;background:#7c4dff;color:#fff;border:0;border-radius:10px;padding:12px;font-size:16px}
+img{width:100%;border-radius:12px;margin-top:10px}
+.bal{text-align:center;opacity:.7;margin-top:6px}
+</style></head><body>
+<div class="wrap">
+<h1>AI 18+ studio</h1>
+<div class="bal" id="bal">Баланс: ...</div>
+<textarea id="prompt" rows="3" placeholder="Опиши картинку..."></textarea>
+<div class="grid">
+<div class="tile" data-tool="prompt">✨ Картинка</div>
+<div class="tile" data-tool="strip">👗 Раздеть</div>
+<div class="tile" data-tool="faceswap">🙂 Face swap</div>
+<div class="tile" data-tool="video">🎬 Видео</div>
+</div>
+<button id="go">Сгенерировать</button>
+<div id="out"></div>
+</div>
+<script>
+let uid=0;
+try{uid=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initDataUnsafe&&Telegram.WebApp.initDataUnsafe.user&&Telegram.WebApp.initDataUnsafe.user.id)||0;}catch(e){}
+async function bal(){try{const r=await fetch('/balance?uid='+uid);const j=await r.json();document.getElementById('bal').textContent='Баланс: '+j.balance;}catch(e){}}
+bal();
+let tool='prompt';
+document.querySelectorAll('.tile').forEach(t=>t.onclick=()=>{tool=t.dataset.tool;});
+document.getElementById('go').onclick=async()=>{
+  const out=document.getElementById('out');out.innerHTML='Генерирую...';
+  try{
+    const r=await fetch('/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,tool:tool,prompt:document.getElementById('prompt').value})});
+    const j=await r.json();
+    if(j.error){out.textContent='Нет баланса. Купи генерации.';return;}
+    let url=j.result;if(Array.isArray(url))url=url[url.length-1];
+    out.innerHTML='<img src="'+url+'">';
+    bal();
+  }catch(e){out.textContent='Ошибка: '+e;}
+};
+</script></body></html>"""
+
+
+async def studio(request):
+    return web.Response(text=STUDIO_HTML, content_type="text/html")
+
+
 async def set_cryptobot_webhook():
     url = PUBLIC_URL + "/cryptobot"
     headers = {"Crypto-Pay-API-Token": CRYPTO_TOKEN}
@@ -191,7 +247,7 @@ async def main():
     app.router.add_post("/cryptobot", webhook)
     app.router.add_post("/generate", gen_endpoint)
     app.router.add_get("/balance", balance_endpoint)
-    app.router.add_get("/", health)
+    app.router.add_get("/", studio)
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", PORT).start()
@@ -201,6 +257,7 @@ async def main():
         print("telegram webhook dropped, using polling")
     except Exception as e:
         print("delete_webhook skipped:", e)
+    print("studio url:", PUBLIC_URL)
     try:
         await set_cryptobot_webhook()
     except Exception as e:
