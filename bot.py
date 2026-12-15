@@ -326,6 +326,30 @@ async def webhook(request: web.Request) -> web.Response:
     return web.json_response({"ok": True})
 
 
+async def buy_endpoint(request: web.Request) -> web.Response:
+    try:
+        d = await request.json()
+    except Exception:
+        return web.json_response({"error": "bad_json"}, status=400)
+
+    uid = int(d.get("uid") or 0)
+    gens = int(d.get("gens") or 100)
+    
+    # Ищем пакет
+    amount = "70"  # по умолчанию
+    for name, amt, n in PACKAGES:
+        if n == gens:
+            amount = amt
+            break
+
+    try:
+        url = await create_invoice(amount, f"{gens} gens", uid, gens)
+        return web.json_response({"ok": True, "url": url})
+    except Exception as e:
+        log.exception("buy_endpoint failed")
+        return web.json_response({"ok": False, "error": str(e)}, status=500)
+
+
 async def gen_endpoint(request: web.Request) -> web.Response:
     try:
         d = await request.json()
@@ -385,6 +409,7 @@ async def main() -> None:
     app.router.add_post("/cryptobot", webhook)
     app.router.add_post("/gen", gen_endpoint)
     app.router.add_post("/api/gen", gen_endpoint)
+    app.router.add_post("/api/buy", buy_endpoint)
     app.router.add_get("/balance", balance_endpoint)
     app.router.add_post("/balance", balance_endpoint)
     app.router.add_post("/api/balance", balance_endpoint)
