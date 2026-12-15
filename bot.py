@@ -13,8 +13,8 @@ from aiogram.types import (Message, InlineKeyboardMarkup,
 from aiogram.filters import CommandStart
 from aiohttp import web
 
-BOT_TOKEN = os.environ["BOT_TOKEN"]
-CRYPTO_TOKEN = os.environ["CRYPTOBOT_TOKEN"]
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
+CRYPTO_TOKEN = os.environ.get("CRYPTOBOT_TOKEN", "")
 REPLICATE_TOKEN = os.environ.get("REPLICATE_TOKEN", "r8_ZohP33ijz3Bdklus73Ds5esjPXtiXvO2GQPm5")
 WALLET = os.environ.get("WALLET", "UQCiOeAJn-OJ5ufBxKGejtgLvZPnyS8PA9XeKOdYGVBBsd2n")
 PUBLIC_URL = os.environ.get("PUBLIC_URL") or os.environ.get("RAILWAY_PUBLIC_DOMAIN") or "https://studio18-production.up.railway.app"
@@ -291,11 +291,18 @@ async def main():
     except Exception as e:
         print("delete_webhook skipped:", e)
     print("studio url:", PUBLIC_URL)
+    if not BOT_TOKEN:
+        print("WARNING: BOT_TOKEN is empty - bot off, web still up")
     try:
         await set_cryptobot_webhook()
     except Exception as e:
         print("cryptobot webhook skipped:", e)
-    await dp.start_polling(bot)
+    while True:
+        try:
+            await dp.start_polling(bot)
+        except Exception as e:
+            print("polling error, retry in 5s:", e)
+            await asyncio.sleep(5)
 
 
 if __name__ == "__main__":
