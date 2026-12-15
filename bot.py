@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-"""
 Backend for Railway: Telegram bot + CryptoBot payments + Replicate generations.
 98% of a payment goes to the user balance, 2% to the owner TON wallet.
 No nested functions, no fancy indentation - only top-level defs and one async main.
@@ -227,8 +225,16 @@ document.getElementById('go').onclick=async()=>{
 </script></body></html>"""
 
 
+INDEX_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
+
+
 async def studio(request):
-    return web.Response(text=STUDIO_HTML, content_type="text/html")
+    try:
+        with open(INDEX_PATH, "r", encoding="utf-8") as f:
+            html = f.read()
+    except Exception:
+        html = STUDIO_HTML
+    return web.Response(text=html, content_type="text/html")
 
 
 async def set_cryptobot_webhook():
