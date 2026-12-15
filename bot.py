@@ -110,7 +110,7 @@ def pay_kb():
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-bot = Bot(BOT_TOKEN)
+bot = Bot(BOT_TOKEN) if BOT_TOKEN else None
 dp = Dispatcher()
 
 
@@ -285,18 +285,22 @@ async def main():
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", PORT).start()
     print("server up on", PORT)
-    try:
-        await bot.delete_webhook(drop_pending_updates=True)
-        print("telegram webhook dropped, using polling")
-    except Exception as e:
-        print("delete_webhook skipped:", e)
     print("studio url:", PUBLIC_URL)
     if not BOT_TOKEN:
         print("WARNING: BOT_TOKEN is empty - bot off, web still up")
+    else:
+        try:
+            await bot.delete_webhook(drop_pending_updates=True)
+            print("telegram webhook dropped, using polling")
+        except Exception as e:
+            print("delete_webhook skipped:", e)
     try:
         await set_cryptobot_webhook()
     except Exception as e:
         print("cryptobot webhook skipped:", e)
+    if not BOT_TOKEN:
+        while True:
+            await asyncio.sleep(3600)
     while True:
         try:
             await dp.start_polling(bot)
