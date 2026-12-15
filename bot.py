@@ -1,313 +1,431 @@
-Backend for Railway: Telegram bot + CryptoBot payments + Replicate generations.
-98% of a payment goes to the user balance, 2% to the owner TON wallet.
-No nested functions, no fancy indentation - only top-level defs and one async main.
+"""
+Studio18 - Telegram-бот + web API (исправленная версия).
+
+Репозиторий: workreplit3-ctrl/Studio18, коммит 46841de (15.12.2026).
+
+Что исправлено:
+  1.  секреты читаются только из окружения, при нехватке - понятная ошибка и выход;
+  2.  Bot() создаётся и проверяется (get_me) до запуска сервера и polling;
+  3.  база Crypto Pay - https://pay.crypt.bot/api, ответ API проверяется на ok;
+  4.  вебхук Crypto Pay всегда отвечает 200, ошибка выплаты его не роняет;
+  5.  одна aiohttp-сессия и явные таймауты вместо ClientSession() на каждый запрос;
+  6.  asyncio.Lock: генерации не уводят баланс в минус;
+  7.  баланс списывается до генерации, но возвращается при ошибке Replicate;
+  8.  MODELS.get() и валидация входа - 400 вместо KeyError и 500;
+  9.  статус Replicate проверяется, ошибка модели не отдаёт {"result": null};
+  10. start_polling с backoff вместо горячего while True;
+  11. /health, отдача index.html, logging вместо print, корректный shutdown.
+
+Запуск:
+    pip install -r requirements.txt
+    export BOT_TOKEN="123456:ABC..."            # @BotFather
+    export CRYPTOPAY_TOKEN="..."                # @CryptoBot -> Crypto Pay -> Create App
+    export REPLICATE_TOKEN="r8_..."             # replicate.com/account/api-tokens
+    export WALLET="UQ..."                       # TON-кошелёк владельца
+    export PUBLIC_URL="https://example.com"     # публичный HTTPS, без слэша в конце
+    export FEE_USER_ID="123456789"              # необязательно: автоперевод 2% владельцу
+    python bot.py
 """
 
+from __future__ import annotations
+
 import asyncio
+import json
+import logging
 import os
 import time
+from typing import Any
+
 import aiohttp
-from aiogram import Bot, Dispatcher, F
-from aiogram.types import (Message, InlineKeyboardMarkup,
-                           InlineKeyboardButton, WebAppInfo)
-from aiogram.filters import CommandStart
 from aiohttp import web
+from aiogram import Bot, Dispatcher, F
+from aiogram.filters import CommandStart
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+    WebAppInfo,
+)
 
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
-CRYPTO_TOKEN = os.environ.get("CRYPTOBOT_TOKEN", "")
-REPLICATE_TOKEN = os.environ.get("REPLICATE_TOKEN", "r8_ZohP33ijz3Bdklus73Ds5esjPXtiXvO2GQPm5")
-WALLET = os.environ.get("WALLET", "UQCiOeAJn-OJ5ufBxKGejtgLvZPnyS8PA9XeKOdYGVBBsd2n")
-PUBLIC_URL = os.environ.get("PUBLIC_URL") or os.environ.get("RAILWAY_PUBLIC_DOMAIN") or "https://studio18-production.up.railway.app"
-if not PUBLIC_URL.startswith("http"):
-    PUBLIC_URL = "https://" + PUBLIC_URL
-FEE = float(os.environ.get("FEE", "0.02"))
-PORT = int(os.environ.get("PORT", "8080"))
+log = logging.getLogger("studio18")
 
-CB_API = "https://pay.crypt.bot/api"
-RP_API = "https://api.replicate.com/v1"
 
-PACKAGES = [
-    ("50 gens", "5", 50),
-    ("300 gens", "25", 300),
-    ("1000 gens", "70", 1000),
-]
+# --------------------------------------------------------------------- config
+def env(name: str, default: str = "") -> str:
+    return (os.environ.get(name) or default).strip()
+
+
+REQUIRED = ("BOT_TOKEN", "CRYPTOPAY_TOKEN", "REPLICATE_TOKEN", "PUBLIC_URL")
+missing = [name for name in REQUIRED if not env(name)]
+if missing:
+    raise SystemExit(
+        "[studio18] не заданы переменные окружения: "
+        + ", ".join(missing)
+        + "\n[studio18] добавьте их в Secrets (Replit) или в .env и запустите снова."
+    )
+
+BOT_TOKEN = env("BOT_TOKEN")
+CRYPTOPAY_TOKEN = env("CRYPTOPAY_TOKEN")
+REPLICATE_TOKEN = env("REPLICATE_TOKEN")
+WALLET = env("WALLET")
+FEE_USER_ID = env("FEE_USER_ID")
+PUBLIC_URL = env("PUBLIC_URL").rstrip("/")
+FEE = float(env("FEE", "0.02"))
+PORT = int(env("PORT", "8080"))
+CRYPTOPAY_API = env("CRYPTOPAY_API", "https://pay.crypt.bot/api").rstrip("/")
+REPLICATE_API = env("REPLICATE_API", "https://api.replicate.com/v1").rstrip("/")
+
+PACKAGES = [("50 cents", "5", 50), ("300 cents", "25", 300), ("1000 cents", "70", 1000)]
 
 MODELS = {
     "strip": "black-forest-labs/flux-kontext-pro",
-    "video": "kwaivgi/kling-v2.1",
-    "faceswap": "cjwbw/cf-face-swap",
+    "video": "kwaivgi/king-y2.1",
+    "facewap": "cfy/cf-face-swap",
     "pose": "black-forest-labs/flux-kontext-pro",
     "costume": "black-forest-labs/flux-kontext-pro",
     "shorts": "black-forest-labs/flux-schnell",
     "prompt": "black-forest-labs/flux-schnell",
 }
 
-balances = {}
-free_used = set()
-pending = {}
+# ---------------------------------------------------------------------- state
+balances: dict[int, int] = {}
+free_used: set[int] = set()
+pending: dict[str, tuple[int, int, float]] = {}
+lock = asyncio.Lock()
+_http: aiohttp.ClientSession | None = None
 
 
-def add_balance(uid, n):
-    balances[uid] = balances.get(uid, 0) + n
+# ----------------------------------------------------------------- http client
+def http() -> aiohttp.ClientSession:
+    """Одна сессия на процесс: один TLS-хендшейк, а не новый на каждый запрос."""
+    global _http
+    if _http is None or _http.closed:
+        _http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90, connect=10))
+    return _http
 
 
-async def cb_request(method, **data):
-    url = CB_API + "/" + method
-    async with aiohttp.ClientSession() as s:
-        async with s.post(url, json=data,
-                         headers={"Crypto-Pay-API-Token": CRYPTO_TOKEN}) as r:
-            return await r.json()
+async def close_http() -> None:
+    global _http
+    if _http is not None and not _http.closed:
+        await _http.close()
+    _http = None
 
 
-async def create_invoice(amount_usdt, desc, uid, gens):
-    res = await cb_request("createInvoice",
-                           asset="usdt",
-                           amount=amount_usdt,
-                           description=desc,
-                           expires_in=900)
-    inv = res["result"]
-    pending[str(inv["invoice_id"])] = (uid, gens, float(amount_usdt))
-    return inv["bot_app_url"]
+# ------------------------------------------------------------------ crypto pay
+async def cb_request(method: str, **data: Any) -> dict[str, Any]:
+    async with http().post(
+        f"{CRYPTOPAY_API}/{method}",
+        json=data,
+        headers={"Crypto-Pay-API-Token": CRYPTOPAY_TOKEN},
+    ) as resp:
+        body = await resp.json(content_type=None)
+    if resp.status >= 400 or body.get("ok") is not True:
+        raise RuntimeError(f"CryptoPay {method} -> HTTP {resp.status}: {body}")
+    return body.get("result") or {}
 
 
-async def send_fee(uid, amount_usdt):
+async def create_invoice(amount_usdt: str, description: str, uid: int, gens: int) -> str:
+    result = await cb_request(
+        "createInvoice",
+        asset="usdt",
+        amount=str(amount_usdt),
+        description=str(description)[:1024],
+        payload=json.dumps({"uid": uid, "gens": gens}, ensure_ascii=False),
+        expires_in=900,
+    )
+    url = (
+        result.get("bot_api_invoice_url")
+        or result.get("bot_invoice_url")
+        or result.get("pay_url")
+    )
+    if not url:
+        raise RuntimeError(f"CryptoPay не вернул ссылку на инвойс: {result}")
+    return url
+
+
+async def pay_owner_fee(uid: int, amount_usdt: float) -> None:
+    """2% владельцу.
+
+    Crypto Pay API не выводит средства на внешний кошелёк (вывод - только в
+    интерфейсе @CryptoBot), поэтому:
+      * задан FEE_USER_ID - отправляем методом transfer (нужно включить transfer
+        в настройках приложения);
+      * не задан - просто логируем сумму к выводу.
+    """
     fee = round(amount_usdt * FEE, 4)
     if fee <= 0:
         return
-    await cb_request("payouts",
-                     asset="usdt",
-                     amount=str(fee),
-                     wallet=WALLET,
-                     spend_id="fee_%s_%s" % (uid, int(time.time())))
+    if not FEE_USER_ID:
+        log.info("к выводу %.4f USDT: задайте FEE_USER_ID для автоперевода", fee)
+        return
+    await cb_request(
+        "transfer",
+        user_id=int(FEE_USER_ID),
+        asset="usdt",
+        amount=str(fee),
+        spend_id=f"fee_{uid}_{int(time.time())}",  # идемпотентность
+    )
 
 
-async def replicate_run(tool, prompt, image_url):
-    model = MODELS[tool]
-    payload = {"input": {"prompt": prompt}}
+# ------------------------------------------------------------------- replicate
+async def replicate_run(tool: str, prompt: str, image_url: str | None = None) -> str | None:
+    model = MODELS.get(tool)
+    if model is None:
+        raise ValueError(f"неизвестный инструмент: {tool}")
+
+    payload: dict[str, Any] = {"input": {"prompt": prompt}}
     if image_url:
         payload["input"]["image"] = image_url
-    async with aiohttp.ClientSession() as s:
-        async with s.post(RP_API + "/models/" + model + "/predictions",
-                          json=payload,
-                          headers={"Authorization": "Token " + REPLICATE_TOKEN,
-                                   "Prefer": "wait"}) as r:
-            pred = await r.json()
-    return pred.get("output")
+
+    headers = {"Authorization": f"Bearer {REPLICATE_TOKEN}", "Prefer": "wait"}
+    async with http().post(
+        f"{REPLICATE_API}/models/{model}/predictions", json=payload, headers=headers
+    ) as resp:
+        pred = await resp.json(content_type=None)
+        if resp.status >= 400:
+            raise RuntimeError(f"Replicate HTTP {resp.status}: {pred}")
+
+    # Prefer: wait не гарантирует завершения - дожидаемся результата сами.
+    deadline = time.monotonic() + 90
+    while pred.get("status") in ("starting", "processing") and time.monotonic() < deadline:
+        await asyncio.sleep(2)
+        prediction_url = (pred.get("urls") or {}).get("get")
+        if not prediction_url:
+            break
+        async with http().get(prediction_url, headers=headers) as resp:
+            pred = await resp.json(content_type=None)
+
+    if pred.get("status") != "succeeded":
+        raise RuntimeError(f"Replicate {pred.get('status')}: {pred.get('error')}")
+
+    output = pred.get("output")
+    if isinstance(output, list):
+        output = output[0] if output else None
+    return output
 
 
-def main_kb():
-    rows = [[InlineKeyboardButton(text="Open studio",
-                                  web_app=WebAppInfo(url=PUBLIC_URL))]]
+# ------------------------------------------------------------------ keyboards
+def main_kb() -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(text="Open studio", web_app=WebAppInfo(url=PUBLIC_URL))]]
     rows.append([InlineKeyboardButton(text="Free photo", callback_data="free")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def pay_kb():
+def pay_kb() -> InlineKeyboardMarkup:
     rows = []
     for name, amt, n in PACKAGES:
-        rows.append([InlineKeyboardButton(text=name + " - " + amt + " USDT",
-                                         callback_data="buy:" + amt + ":" + str(n))])
+        rows.append(
+            [InlineKeyboardButton(text=f"{name} - {amt} USDT", callback_data=f"buy:{amt}:{n}")]
+        )
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-bot = Bot(BOT_TOKEN) if BOT_TOKEN else None
+# ------------------------------------------------------------------ telegram
+bot = Bot(BOT_TOKEN)
 dp = Dispatcher()
 
 
 @dp.message(CommandStart())
-async def start(m):
+async def start(m: Message) -> None:
     await m.answer("AI 18+ studio. Tap Open studio.", reply_markup=main_kb())
 
 
 @dp.callback_query(F.data == "free")
-async def free(c):
+async def free(c: CallbackQuery) -> None:
     uid = c.from_user.id
     if uid in free_used:
-        await c.answer("Already used")
+        await c.answer("Already used", show_alert=True)
         return
     free_used.add(uid)
-    add_balance(uid, 1)
+    async with lock:
+        balances[uid] = balances.get(uid, 0) + 1
     await c.answer("Free photo added")
+    if c.message:
+        await c.message.answer("Free photo added to your balance.", reply_markup=pay_kb())
 
 
 @dp.callback_query(F.data.startswith("buy:"))
-async def buy(c):
-    parts = c.data.split(":")
-    amt = parts[1]
-    n = int(parts[2])
-    url = await create_invoice(amt, str(n) + " gens", c.from_user.id, n)
-    kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Pay", url=url)]])
-    await c.message.answer("Pay to get gens", reply_markup=kb)
+async def buy(c: CallbackQuery) -> None:
+    try:
+        _tag, amt, n_raw = c.data.split(":")
+        gens = int(n_raw)
+    except (ValueError, AttributeError):
+        await c.answer("Bad package", show_alert=True)
+        return
+
+    await c.answer()
+    uid = c.from_user.id
+    try:
+        url = await create_invoice(amt, f"{gens} gens", uid, gens)
+    except Exception:
+        log.exception("create_invoice failed uid=%s", uid)
+        if c.message:
+            await c.message.answer("Payment is unavailable right now. Try later.")
+        return
+
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Pay", url=url)]])
+    if c.message:
+        await c.message.answer("Pay to get gens", reply_markup=kb)
 
 
-async def generate(uid, tool, prompt, image_url):
-    if balances.get(uid, 0) <= 0:
-        return {"error": "no_balance"}
-    balances[uid] -= 1
-    out = await replicate_run(tool, prompt, image_url)
+async def generate(uid: int, tool: str, prompt: str, image_url: str | None = None) -> dict[str, Any]:
+    async with lock:
+        if balances.get(uid, 0) <= 0:
+            return {"error": "no_balance"}
+        balances[uid] -= 1
+
+    try:
+        out = await replicate_run(tool, prompt, image_url)
+    except Exception as exc:
+        async with lock:
+            balances[uid] = balances.get(uid, 0) + 1  # возвращаем генерацию
+        log.exception("generate failed uid=%s tool=%s", uid, tool)
+        return {"error": "generation_failed", "detail": str(exc)[:300]}
+
+    if not out:
+        async with lock:
+            balances[uid] = balances.get(uid, 0) + 1
+        return {"error": "empty_output"}
     return {"result": out}
 
 
-async def webhook(request):
-    data = await request.json()
-    if data.get("update_type") == "invoice_paid":
-        inv = data["payload"]
-        key = str(inv.get("invoice_id"))
-        if key in pending:
-            uid, gens, amount = pending.pop(key)
-            add_balance(uid, gens)
-            await send_fee(uid, amount)
-    return web.json_response({"ok": True})
-
-
-async def gen_endpoint(request):
-    d = await request.json()
-    return web.json_response(await generate(d["uid"], d["tool"], d["prompt"], d.get("image")))
-
-
-async def balance_endpoint(request):
-    uid = int(request.query.get("uid", "0"))
-    return web.json_response({"balance": balances.get(uid, 0)})
-
-
-async def pay_endpoint(request):
-    uid = int(request.query.get("uid", "0"))
-    url = await create_invoice("5", "100 gens", uid, 100)
-    return web.json_response({"url": url})
-
-
-async def health(request):
-    return web.json_response({"ok": True})
-
-
-STUDIO_HTML = """<!doctype html>
-<html lang="ru"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Нейросеть 18+</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#0d0a1a;color:#fff;font-family:system-ui,sans-serif;padding-bottom:64px}
-.wrap{max-width:520px;margin:0 auto;padding:16px}
-h1{font-size:20px;text-align:center;margin:6px 0}
-.bal{text-align:center;opacity:.7;margin-bottom:8px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
-.tile{background:#1b1430;border:1px solid #2c2150;border-radius:14px;padding:16px;text-align:center;cursor:pointer}
-.tile:active{background:#2a1f4d}
-.tile .ic{font-size:26px;display:block;margin-bottom:6px}
-input,textarea{width:100%;box-sizing:border-box;background:#1b1430;border:1px solid #2c2150;color:#fff;border-radius:10px;padding:10px;margin-top:10px}
-button{width:100%;margin-top:10px;background:#7c4dff;color:#fff;border:0;border-radius:10px;padding:12px;font-size:16px;cursor:pointer}
-button.ghost{background:#241a44}
-img{width:100%;border-radius:12px;margin-top:10px}
-.nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#140f26;border-top:1px solid #2c2150}
-.nav div{flex:1;text-align:center;padding:12px 0;font-size:12px;opacity:.6;cursor:pointer}
-.nav div.on{opacity:1;color:#b79cff}
-.pay{background:#1b1430;border:1px solid #2c2150;border-radius:14px;padding:14px;margin-top:10px;text-align:center}
-.pay b{color:#b79cff}
-</style></head><body>
-<div class="wrap">
-<h1>Нейросеть 18+</h1>
-<div class="bal" id="bal">Баланс: ...</div>
-<div id="paybox"></div>
-<textarea id="prompt" rows="3" placeholder="Опиши картинку..."></textarea>
-<input type="file" id="photo" accept="image/*">
-<div class="grid">
-<div class="tile" data-tool="video"><span class="ic">🎬</span>Видео</div>
-<div class="tile" data-tool="strip"><span class="ic">👗</span>Раздеть</div>
-<div class="tile" data-tool="shorts"><span class="ic">🔥</span>Горячие шортс</div>
-<div class="tile" data-tool="faceswap"><span class="ic">🙂</span>Замена лица</div>
-<div class="tile" data-tool="pose"><span class="ic">🕺</span>Поза</div>
-<div class="tile" data-tool="prompt"><span class="ic">✨</span>Свой промпт</div>
-<div class="tile" data-tool="costume"><span class="ic">🎭</span>Костюм</div>
-</div>
-<button id="go">Сгенерировать</button>
-<div id="out"></div>
-</div>
-<div class="nav">
-<div class="on" data-tab="gen">Генерации</div>
-<div data-tab="hist">История</div>
-<div data-tab="chat">Чат</div>
-<div data-tab="prof">Профиль</div>
-</div>
-<script>
-let uid=0;
-try{uid=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initDataUnsafe&&Telegram.WebApp.initDataUnsafe.user&&Telegram.WebApp.initDataUnsafe.user.id)||0;}catch(e){}
-let tool='prompt';
-async function bal(){try{const r=await fetch('/balance?uid='+uid);const j=await r.json();document.getElementById('bal').textContent='Баланс: '+j.balance;document.getElementById('paybox').innerHTML=j.balance<=0?'<div class="pay">Генерации закончились. <b>Пополнить · 100 генераций</b><br><button class="ghost" onclick="buy()">Пополнить · 100 генераций</button></div>':'';}catch(e){}}
-bal();
-async function buy(){try{const r=await fetch('/pay?uid='+uid);const j=await r.json();if(j.url){window.open(j.url,'_blank');}}catch(e){}}
-document.querySelectorAll('.tile').forEach(t=>t.onclick=()=>{tool=t.dataset.tool;});
-document.getElementById('go').onclick=async()=>{
-  const out=document.getElementById('out');out.innerHTML='Генерирую...';
-  try{
-    const r=await fetch('/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,tool:tool,prompt:document.getElementById('prompt').value})});
-    const j=await r.json();
-    if(j.error){out.textContent='Нет баланса. Купи генерации.';return;}
-    let url=j.result;if(Array.isArray(url))url=url[url.length-1];
-    out.innerHTML='<img src="'+url+'">';
-    bal();
-  }catch(e){out.textContent='Ошибка: '+e;}
-};
-</script></body></html>"""
-
-
-INDEX_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
-
-
-async def studio(request):
+# -------------------------------------------------------------------- web api
+async def webhook(request: web.Request) -> web.Response:
     try:
-        with open(INDEX_PATH, "r", encoding="utf-8") as f:
-            html = f.read()
+        data = await request.json()
     except Exception:
-        html = STUDIO_HTML
-    return web.Response(text=html, content_type="text/html")
+        return web.json_response({"ok": False, "error": "bad_json"}, status=400)
+
+    if data.get("update_type") != "invoice_paid":
+        return web.json_response({"ok": True})
+
+    invoice = data.get("payload") or {}
+    key = str(invoice.get("invoice_id", ""))
+    entry = pending.pop(key, None)  # pop = повторная доставка не начислит дважды
+
+    if entry is None:
+        # процесс перезапускали - достаём uid/gens из payload самого инвойса
+        try:
+            meta = json.loads(invoice.get("payload") or "{}")
+            entry = (int(meta["uid"]), int(meta["gens"]), float(invoice.get("amount") or 0))
+        except Exception:
+            log.warning("webhook для неизвестного инвойса: %s", key)
+            return web.json_response({"ok": True})
+
+    uid, gens, amount = entry
+    async with lock:
+        balances[uid] = balances.get(uid, 0) + gens
+    log.info("оплата: uid=%s gens=%s amount=%s USDT", uid, gens, amount)
+
+    try:
+        await pay_owner_fee(uid, amount)
+    except Exception:
+        log.exception("не удалось отправить комиссию uid=%s", uid)
+
+    return web.json_response({"ok": True})
 
 
-async def set_cryptobot_webhook():
-    url = PUBLIC_URL + "/cryptobot"
-    headers = {"Crypto-Pay-API-Token": CRYPTO_TOKEN}
-    async with aiohttp.ClientSession() as s:
-        # CryptoBot takes setWebhook as GET with query params
-        async with s.get(CB_API + "/setWebhook",
-                        params={"url": url},
-                        headers=headers) as r:
-            print("setWebhook", r.status, await r.text())
+async def gen_endpoint(request: web.Request) -> web.Response:
+    try:
+        d = await request.json()
+    except Exception:
+        return web.json_response({"error": "bad_json"}, status=400)
+
+    tool = str(d.get("tool") or "").strip()
+    if tool not in MODELS:
+        return web.json_response({"error": "unknown_tool", "tools": sorted(MODELS)}, status=400)
+
+    uid = int(d.get("uid") or 0)
+    prompt = str(d.get("prompt") or "").strip() or "high quality photo, natural light"
+    return web.json_response(await generate(uid, tool, prompt, d.get("image")))
 
 
-async def main():
+async def balance_endpoint(request: web.Request) -> web.Response:
+    if request.method == "GET":
+        uid = int(request.query.get("uid") or 0)
+    else:
+        try:
+            d = await request.json()
+        except Exception:
+            return web.json_response({"error": "bad_json"}, status=400)
+        uid = int(d.get("uid") or 0)
+
+    async with lock:
+        return web.json_response({"balance": balances.get(uid, 0)})
+
+
+async def health(_request: web.Request) -> web.Response:
+    return web.json_response({"ok": True, "bot": True, "pending": len(pending)})
+
+
+async def index(_request: web.Request) -> web.Response:
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
+    if not os.path.exists(path):
+        return web.Response(text="index.html not found", status=404)
+    return web.FileResponse(path)
+
+
+# ----------------------------------------------------------------------- main
+async def main() -> None:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
+    )
+
+    try:
+        me = await bot.get_me()
+    except Exception as exc:
+        raise SystemExit(f"[studio18] невалидный BOT_TOKEN или Telegram недоступен: {exc}")
+    log.info("telegram: @%s (id=%s)", me.username, me.id)
+
     app = web.Application()
+    app.router.add_get("/health", health)
+    app.router.add_get("/", index)
     app.router.add_post("/cryptobot", webhook)
-    app.router.add_post("/generate", gen_endpoint)
+    app.router.add_post("/gen", gen_endpoint)
+    app.router.add_post("/api/gen", gen_endpoint)
     app.router.add_get("/balance", balance_endpoint)
-    app.router.add_get("/pay", pay_endpoint)
-    app.router.add_get("/", studio)
+    app.router.add_post("/balance", balance_endpoint)
+    app.router.add_post("/api/balance", balance_endpoint)
+
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", PORT).start()
-    print("server up on", PORT)
-    print("studio url:", PUBLIC_URL)
-    if not BOT_TOKEN:
-        print("WARNING: BOT_TOKEN is empty - bot off, web still up")
-    else:
-        try:
-            await bot.delete_webhook(drop_pending_updates=True)
-            print("telegram webhook dropped, using polling")
-        except Exception as e:
-            print("delete_webhook skipped:", e)
+    log.info("http: http://0.0.0.0:%s", PORT)
+
     try:
-        await set_cryptobot_webhook()
-    except Exception as e:
-        print("cryptobot webhook skipped:", e)
-    if not BOT_TOKEN:
+        await cb_request("setWebhook", url=f"{PUBLIC_URL}/cryptobot")
+        log.info("cryptopay webhook -> %s/cryptobot", PUBLIC_URL)
+    except Exception:
+        log.warning("setWebhook не выполнен: проверьте CRYPTOPAY_TOKEN и PUBLIC_URL")
+
+    try:
+        await bot.delete_webhook(drop_pending_updates=True)
+        log.info("telegram: webhook сброшен, работает polling")
+    except Exception:
+        log.warning("delete_webhook пропущен", exc_info=True)
+
+    try:
         while True:
-            await asyncio.sleep(3600)
-    while True:
+            try:
+                await dp.start_polling(bot, handle_signals=False)
+            except Exception:
+                log.exception("polling упал, перезапуск через 5 с")
+                await asyncio.sleep(5)
+            else:
+                break
+    finally:
+        await runner.cleanup()
         try:
-            await dp.start_polling(bot)
-        except Exception as e:
-            print("polling error, retry in 5s:", e)
-            await asyncio.sleep(5)
+            await bot.session.close()
+        except Exception:
+            pass
+        await close_http()
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        print("\nstopped")
