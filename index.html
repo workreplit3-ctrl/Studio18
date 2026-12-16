@@ -168,10 +168,8 @@
   <button class="btn" onclick="openSheet('paySheet')">💎 Пополнить</button>
   <button class="btn ghost" onclick="shareInvite()">🔗 Пригласить друга · +10 генераций</button>
 
-  <!-- Админ-панель (видна только админу) -->
   <div id="adminPanel" class="hidden" style="margin-top:20px">
     <h2 style="color:var(--gold);margin-bottom:12px">👑 Админ-панель</h2>
-
     <div class="adm-card">
       <h3>📊 Статистика</h3>
       <div class="adm-stat">
@@ -182,7 +180,6 @@
       </div>
       <button class="btn ghost" onclick="loadAdminStats()" style="margin-top:4px">🔄 Обновить</button>
     </div>
-
     <div class="adm-card">
       <h3>🎁 Начислить генерации</h3>
       <div class="adm-row">
@@ -191,7 +188,6 @@
         <button class="btn" onclick="adminGift()">Дать</button>
       </div>
     </div>
-
     <div class="adm-card">
       <h3>📢 Рассылка всем</h3>
       <textarea id="admBroadcast" placeholder="Текст сообщения..." style="min-height:60px"></textarea>
@@ -207,6 +203,14 @@
 </nav>
 
 <div class="toast" id="toast"></div>
+
+<!-- === СКРЫТЫЕ ПОЛЯ ЗАГРУЗКИ === -->
+<input type="file" id="stripImg" accept="image/*" style="display:none" onchange="previewImg('stripImg','stripDrop')">
+<input type="file" id="videoImg" accept="image/*" style="display:none" onchange="previewImg('videoImg','videoDrop')">
+<input type="file" id="faceImg1" accept="image/*" style="display:none" onchange="previewImg('faceImg1','faceDrop1')">
+<input type="file" id="faceImg2" accept="image/*" style="display:none" onchange="previewImg('faceImg2','faceDrop2')">
+<input type="file" id="poseImg" accept="image/*" style="display:none" onchange="previewImg('poseImg','poseDrop')">
+<input type="file" id="costumeImg" accept="image/*" style="display:none" onchange="previewImg('costumeImg','costumeDrop')">
 
 <!-- === ШИТЫ === -->
 
@@ -238,7 +242,7 @@
 <div class="sheet" id="stripSheet">
   <div class="panel">
     <h2>👗 Раздеть</h2><p class="sub">Загрузите фото — нейросеть уберёт одежду</p>
-    <div class="drop" id="stripDrop" onclick="pickImg('stripImg')"><p>📷 Нажми, чтобы загрузить фото</p><input type="file" id="stripImg" accept="image/*" style="display:none" onchange="previewImg('stripImg','stripDrop')"></div>
+    <div class="drop" id="stripDrop" onclick="pickImg('stripImg')"><p>📷 Нажми, чтобы загрузить фото</p></div>
     <button class="btn" onclick="runGen('strip','stripImg','')">Раздеть ✨</button>
     <button class="btn ghost" onclick="closeSheet('stripSheet')">Отмена</button>
   </div>
@@ -247,7 +251,7 @@
 <div class="sheet" id="videoSheet">
   <div class="panel">
     <h2>🎬 Видео</h2><p class="sub">Загрузите фото — получите AI-видео</p>
-    <div class="drop" id="videoDrop" onclick="pickImg('videoImg')"><p>📷 Нажми, чтобы загрузить фото</p><input type="file" id="videoImg" accept="image/*" style="display:none" onchange="previewImg('videoImg','videoDrop')"></div>
+    <div class="drop" id="videoDrop" onclick="pickImg('videoImg')"><p>📷 Нажми, чтобы загрузить фото</p></div>
     <button class="btn" onclick="runGen('video','videoImg','')">Создать видео 🎬</button>
     <button class="btn ghost" onclick="closeSheet('videoSheet')">Отмена</button>
   </div>
@@ -266,9 +270,9 @@
   <div class="panel">
     <h2>🙂 Замена лица</h2><p class="sub">Фото донора + целевое фото</p>
     <p style="font-size:12px;color:var(--muted);margin-bottom:6px">Ваше лицо (донор):</p>
-    <div class="drop" id="faceDrop1" onclick="pickImg('faceImg1')"><p>📷 Загрузить лицо</p><input type="file" id="faceImg1" accept="image/*" style="display:none" onchange="previewImg('faceImg1','faceDrop1')"></div>
+    <div class="drop" id="faceDrop1" onclick="pickImg('faceImg1')"><p>📷 Загрузить лицо</p></div>
     <p style="font-size:12px;color:var(--muted);margin-bottom:6px">Целевое фото:</p>
-    <div class="drop" id="faceDrop2" onclick="pickImg('faceImg2')"><p>📷 Целевое фото</p><input type="file" id="faceImg2" accept="image/*" style="display:none" onchange="previewImg('faceImg2','faceDrop2')"></div>
+    <div class="drop" id="faceDrop2" onclick="pickImg('faceImg2')"><p>📷 Целевое фото</p></div>
     <button class="btn" onclick="runGen('faceswap','faceImg1','')">Поменять лицо 🙂</button>
     <button class="btn ghost" onclick="closeSheet('faceSheet')">Отмена</button>
   </div>
@@ -277,7 +281,7 @@
 <div class="sheet" id="poseSheet">
   <div class="panel">
     <h2>🕺 Поза</h2><p class="sub">Загрузите фото и укажите желаемую позу</p>
-    <div class="drop" id="poseDrop" onclick="pickImg('poseImg')"><p>📷 Загрузить фото</p><input type="file" id="poseImg" accept="image/*" style="display:none" onchange="previewImg('poseImg','poseDrop')"></div>
+    <div class="drop" id="poseDrop" onclick="pickImg('poseImg')"><p>📷 Загрузить фото</p></div>
     <textarea id="posePrompt" placeholder="Опишите позу: стоит спиной, лежит, сидит..."></textarea>
     <button class="btn" onclick="runGen('pose','poseImg','posePrompt')">Изменить позу 🕺</button>
     <button class="btn ghost" onclick="closeSheet('poseSheet')">Отмена</button>
@@ -301,7 +305,7 @@
 <div class="sheet" id="costumeSheet">
   <div class="panel">
     <h2>🎭 Костюм</h2><p class="sub">Измените образ и наряд на фото</p>
-    <div class="drop" id="costumeDrop" onclick="pickImg('costumeImg')"><p>📷 Загрузить фото</p><input type="file" id="costumeImg" accept="image/*" style="display:none" onchange="previewImg('costumeImg','costumeDrop')"></div>
+    <div class="drop" id="costumeDrop" onclick="pickImg('costumeImg')"><p>📷 Загрузить фото</p></div>
     <textarea id="costumePrompt" placeholder="Опишите новый образ: latex dress, school uniform..."></textarea>
     <button class="btn" onclick="runGen('costume','costumeImg','costumePrompt')">Изменить образ 🎭</button>
     <button class="btn ghost" onclick="closeSheet('costumeSheet')">Отмена</button>
@@ -333,7 +337,6 @@ let history = JSON.parse(localStorage.getItem('genHistory') || '[]');
 document.getElementById('profName').textContent = [USER.first_name, USER.last_name].filter(Boolean).join(' ') || 'Пользователь';
 document.getElementById('profId').textContent = 'ID: ' + (UID || '—');
 
-// === Загрузка баланса + проверка админа ===
 async function loadBalance() {
   if (!UID) return;
   try {
@@ -361,7 +364,6 @@ function updateBalanceUI() {
   }
 }
 
-// === Навигация ===
 function showPage(name, btn) {
   ['main','history','profile'].forEach(p => {
     document.getElementById('page' + p.charAt(0).toUpperCase() + p.slice(1)).classList.toggle('hidden', p !== name);
@@ -378,7 +380,6 @@ document.querySelectorAll('.sheet').forEach(s => {
   s.addEventListener('click', e => { if (e.target === s) s.classList.remove('open'); });
 });
 
-// === Оплата ===
 async function doPay(gens, usdt) {
   if (!UID) { showToast('Запустите через Telegram!'); return; }
   if (isAdmin) { showToast('👑 У вас безлимит!'); closeSheet('paySheet'); return; }
@@ -413,10 +414,8 @@ function shareInvite() {
   showToast('Ссылка скопирована');
 }
 
-// === Генерация ===
 async function runGen(tool, imgInputId, promptId) {
   if (!UID) { showToast('Запустите через Telegram!'); return; }
-  // Админ не проверяет баланс
   if (!isAdmin && balance <= 0) {
     showToast('Недостаточно генераций'); openSheet('paySheet'); return;
   }
@@ -424,9 +423,11 @@ async function runGen(tool, imgInputId, promptId) {
   const imgInput = imgInputId ? document.getElementById(imgInputId) : null;
   let imageBase64 = null;
   if (imgInput && imgInput.files && imgInput.files[0]) imageBase64 = await toBase64(imgInput.files[0]);
-  if (!prompt && !imageBase64 && ['strip','video','faceswap','pose','costume'].includes(tool)) { showToast('Загрузите фото!'); return; }
-  if (!prompt && tool === 'prompt') { showToast('Введите описание!'); return; }
-
+  
+  if (!prompt && !imageBase64 && ['strip','video','faceswap','pose','costume'].includes(tool)) { 
+    showToast('Загрузите фото!'); return; 
+  }
+  
   document.querySelectorAll('.sheet.open').forEach(s => s.classList.remove('open'));
   const loader = document.createElement('div');
   loader.id = 'genLoader';
@@ -450,7 +451,6 @@ function showResult(url, tool) {
   lastResultUrl = url;
   const names = {strip:'Раздеть',video:'Видео',faceswap:'Замена лица',pose:'Поза',shorts:'Шортс',prompt:'Свой промпт',costume:'Костюм'};
   document.getElementById('viewTitle').textContent = '✅ ' + (names[tool] || 'Готово');
-  document.getElementById('viewSub').textContent = 'Нажмите ⬇️, чтобы сохранить';
   document.getElementById('viewImg').src = url;
   document.getElementById('viewer').classList.add('open');
 }
@@ -473,7 +473,6 @@ function renderHistory() {
   list.innerHTML = history.map(h => `<div class="item" onclick="showResult('${h.url}','${h.tool}')"><div class="thumb">${h.emoji}</div><div class="meta"><b>${h.name}</b><span>${new Date(h.ts).toLocaleString('ru')}</span></div><div class="st">Готово</div></div>`).join('');
 }
 
-// === Админ-функции ===
 async function loadAdminStats() {
   if (!isAdmin) return;
   try {
@@ -515,7 +514,6 @@ async function adminBroadcast() {
   } catch(e) { showToast('Ошибка сети'); }
 }
 
-// === Утилиты ===
 function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2800); }
 function setRatio(el, val) { currentRatio = val; document.querySelectorAll('.chip').forEach(c => c.classList.remove('on')); el.classList.add('on'); }
 function pickImg(id) { document.getElementById(id).click(); }
@@ -523,7 +521,7 @@ function previewImg(inputId, dropId) {
   const input = document.getElementById(inputId), drop = document.getElementById(dropId);
   if (!input.files[0]) return;
   const reader = new FileReader();
-  reader.onload = e => { drop.innerHTML = `<img src="${e.target.result}"><p>Нажми, чтобы изменить</p>`; drop.onclick = () => input.click(); };
+  reader.onload = e => { drop.innerHTML = `<img src="${e.target.result}"><p>Нажми, чтобы изменить</p>`; };
   reader.readAsDataURL(input.files[0]);
 }
 function toBase64(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = e => res(e.target.result); r.onerror = rej; r.readAsDataURL(file); }); }
