@@ -16,6 +16,8 @@
   header h1{font-size:19px;font-weight:700;flex:1}
   .pill{background:var(--card);border:1px solid #3d2c4c;border-radius:20px;padding:6px 12px;font-size:13px;color:var(--muted);cursor:pointer;display:flex;align-items:center;gap:5px}
   .pill b{color:var(--gold)}
+  .pill.admin-pill{border-color:var(--gold);background:#2a2218}
+  .admin-badge{display:inline-block;background:var(--gold);color:#1a1008;font-size:10px;font-weight:700;padding:2px 7px;border-radius:6px;margin-left:6px;vertical-align:middle}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px 14px 0}
   .tile{position:relative;border-radius:18px;overflow:hidden;aspect-ratio:3/4;cursor:pointer;border:1px solid #3a2a48;background:var(--card);transition:transform .12s}
   .tile:active{transform:scale(.97)}
@@ -38,7 +40,6 @@
   nav button{flex:1;background:none;border:none;color:var(--muted);font-size:11px;padding:9px 0 7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
   nav button.on{color:var(--text)}
   nav button span{font-size:20px}
-  /* sheet */
   .sheet{position:fixed;inset:0;z-index:20;display:none;align-items:flex-end;background:rgba(0,0,0,.55)}
   .sheet.open{display:flex}
   .sheet .panel{background:var(--card2);width:100%;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:85vh;overflow-y:auto}
@@ -54,7 +55,6 @@
   .row{display:flex;gap:8px;margin-bottom:12px}
   .chip{flex:1;background:var(--card);border:1px solid #3d2c4c;border-radius:12px;padding:10px 6px;text-align:center;font-size:12.5px;color:var(--muted);cursor:pointer}
   .chip.on{border-color:var(--accent);color:var(--text);background:#3a2035}
-  /* history */
   .hist{padding:14px}
   .hist .item{background:var(--card);border-radius:14px;padding:12px;margin-bottom:10px;display:flex;gap:12px;align-items:center}
   .hist .thumb{width:52px;height:52px;border-radius:10px;background:linear-gradient(140deg,#5c2440,#2a1832);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:22px}
@@ -63,17 +63,14 @@
   .hist .meta span{font-size:12px;color:var(--muted)}
   .hist .st{font-size:11px;padding:4px 8px;border-radius:8px;background:#3a2035;color:var(--accent)}
   .hidden{display:none!important}
-  /* viewer */
   .viewer{position:fixed;inset:0;z-index:25;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.85);padding:16px}
   .viewer.open{display:flex}
   .viewer .vbox{background:var(--card2);border-radius:18px;max-width:420px;width:100%;padding:16px;text-align:center}
   .viewer .vimg{width:100%;border-radius:12px;margin-bottom:12px}
   .viewer .vtitle{font-size:16px;font-weight:700;margin-bottom:4px}
   .viewer .vsub{font-size:13px;color:var(--muted);margin-bottom:14px}
-  /* toast */
   .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#3a2035;border:1px solid var(--accent);color:var(--text);padding:10px 20px;border-radius:30px;font-size:14px;z-index:99;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
   .toast.show{opacity:1}
-  /* pay sheet */
   .pkg{background:var(--card);border:1px solid #3d2c4c;border-radius:14px;padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;transition:border-color .15s}
   .pkg:active{border-color:var(--accent)}
   .pkg .pleft .ptitle{font-size:15px;font-weight:700}
@@ -86,21 +83,29 @@
   .invite-row .imeta .ititle{font-size:14px;font-weight:600}
   .invite-row .imeta .isub{font-size:12px;color:var(--muted)}
   .invite-row .ibadge{margin-left:auto;background:#1e3a20;color:#6fcf7a;border-radius:10px;padding:4px 10px;font-size:12px;font-weight:600}
-  /* spinner */
   .spin{display:inline-block;width:18px;height:18px;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:6px}
   @keyframes spin{to{transform:rotate(360deg)}}
+  /* admin panel */
+  .adm-card{background:var(--card);border:1px solid var(--gold);border-radius:16px;padding:16px;margin-bottom:12px}
+  .adm-card h3{font-size:15px;font-weight:700;color:var(--gold);margin-bottom:10px}
+  .adm-row{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+  .adm-row input{flex:1;min-height:auto;margin-bottom:0;padding:10px;font-size:13px;min-height:unset}
+  .adm-row .btn{width:auto;padding:10px 16px;font-size:13px;flex-shrink:0}
+  .adm-stat{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+  .adm-stat div{background:var(--card2);border-radius:10px;padding:10px;text-align:center}
+  .adm-stat .sv{font-size:20px;font-weight:700;color:var(--gold)}
+  .adm-stat .sl{font-size:11px;color:var(--muted);margin-top:2px}
 </style>
 </head>
 <body>
 
 <header>
   <h1>🔞 Studio 18</h1>
-  <div class="pill" onclick="openSheet('paySheet')">
+  <div class="pill" id="balPill" onclick="openSheet('paySheet')">
     💎 Баланс: <b id="balVal">0</b>
   </div>
 </header>
 
-<!-- Главная сетка -->
 <div id="pageMain">
   <div class="grid">
     <div class="tile wide" onclick="openSheet('videoSheet')">
@@ -143,19 +148,18 @@
   <p class="note">Результат за 10–30 секунд · Только для совершеннолетних</p>
 </div>
 
-<!-- История -->
 <div id="pageHistory" class="hidden">
   <div class="hist" id="histList">
     <p style="text-align:center;color:var(--muted);padding:40px 0">Здесь появятся ваши генерации</p>
   </div>
 </div>
 
-<!-- Профиль -->
 <div id="pageProfile" class="hidden" style="padding:20px 16px">
   <div style="text-align:center;margin-bottom:24px">
     <div style="font-size:56px;margin-bottom:8px">👤</div>
     <div style="font-size:18px;font-weight:700" id="profName">—</div>
     <div style="font-size:13px;color:var(--muted)" id="profId">ID: —</div>
+    <div id="profAdminBadge" class="hidden" style="margin-top:6px"><span class="admin-badge">👑 ADMIN</span></div>
   </div>
   <div style="background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px">
     <div style="font-size:13px;color:var(--muted);margin-bottom:4px">Баланс</div>
@@ -163,142 +167,126 @@
   </div>
   <button class="btn" onclick="openSheet('paySheet')">💎 Пополнить</button>
   <button class="btn ghost" onclick="shareInvite()">🔗 Пригласить друга · +10 генераций</button>
+
+  <!-- Админ-панель (видна только админу) -->
+  <div id="adminPanel" class="hidden" style="margin-top:20px">
+    <h2 style="color:var(--gold);margin-bottom:12px">👑 Админ-панель</h2>
+
+    <div class="adm-card">
+      <h3>📊 Статистика</h3>
+      <div class="adm-stat">
+        <div><div class="sv" id="admUsers">—</div><div class="sl">Пользователей</div></div>
+        <div><div class="sv" id="admGens">—</div><div class="sl">Генераций</div></div>
+        <div><div class="sv" id="admPending">—</div><div class="sl">Ожидает оплат</div></div>
+        <div><div class="sv" id="admRevenue">—</div><div class="sl">Выручка USDT</div></div>
+      </div>
+      <button class="btn ghost" onclick="loadAdminStats()" style="margin-top:4px">🔄 Обновить</button>
+    </div>
+
+    <div class="adm-card">
+      <h3>🎁 Начислить генерации</h3>
+      <div class="adm-row">
+        <input type="text" id="admGiftUid" placeholder="User ID">
+        <input type="text" id="admGiftN" placeholder="Кол-во" style="max-width:80px">
+        <button class="btn" onclick="adminGift()">Дать</button>
+      </div>
+    </div>
+
+    <div class="adm-card">
+      <h3>📢 Рассылка всем</h3>
+      <textarea id="admBroadcast" placeholder="Текст сообщения..." style="min-height:60px"></textarea>
+      <button class="btn" onclick="adminBroadcast()">Отправить всем</button>
+    </div>
+  </div>
 </div>
 
-<!-- Навигация -->
 <nav>
   <button class="on" onclick="showPage('main',this)"><span>🎨</span>Генерации</button>
   <button onclick="showPage('history',this)"><span>🕐</span>История</button>
   <button onclick="showPage('profile',this)"><span>👤</span>Профиль</button>
 </nav>
 
-<!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<!-- ============================================================ ШИТЫ ============================================================ -->
+<!-- === ШИТЫ === -->
 
-<!-- Оплата -->
 <div class="sheet" id="paySheet">
   <div class="panel">
     <h2>💎 Пополнить · <span id="payBalInner">0</span> генераций</h2>
     <p class="sub">Оплата через @CryptoBot — USDT, TON, BTC</p>
-
     <div class="pkg" onclick="doPay(50,5)">
-      <div class="pleft">
-        <div class="ptitle">⚡ 50 генераций</div>
-        <div class="psub">~0.10 USDT за генерацию</div>
-      </div>
+      <div class="pleft"><div class="ptitle">⚡ 50 генераций</div><div class="psub">~0.10 USDT за генерацию</div></div>
       <div class="pprice">5 USDT</div>
     </div>
-
     <div class="pkg best" onclick="doPay(300,25)">
-      <div class="pleft">
-        <div class="ptitle">🔥 300 генераций <span style="color:var(--gold);font-size:11px">ВЫГОДНО</span></div>
-        <div class="psub">~0.08 USDT за генерацию</div>
-      </div>
+      <div class="pleft"><div class="ptitle">🔥 300 генераций <span style="color:var(--gold);font-size:11px">ВЫГОДНО</span></div><div class="psub">~0.08 USDT за генерацию</div></div>
       <div class="pprice">25 USDT</div>
     </div>
-
     <div class="pkg" onclick="doPay(1000,70)">
-      <div class="pleft">
-        <div class="ptitle">🚀 1000 генераций</div>
-        <div class="psub">~0.07 USDT за генерацию</div>
-      </div>
+      <div class="pleft"><div class="ptitle">🚀 1000 генераций</div><div class="psub">~0.07 USDT за генерацию</div></div>
       <div class="pprice">70 USDT</div>
     </div>
-
     <div class="invite-row" onclick="shareInvite()">
       <div class="iico">🔗</div>
-      <div class="imeta">
-        <div class="ititle">Пригласить друга</div>
-        <div class="isub">Вы и друг получаете по +10 генераций</div>
-      </div>
+      <div class="imeta"><div class="ititle">Пригласить друга</div><div class="isub">Вы и друг получаете по +10 генераций</div></div>
       <div class="ibadge">+10</div>
     </div>
-
     <button class="btn ghost" onclick="closeSheet('paySheet')">Закрыть</button>
   </div>
 </div>
 
-<!-- Раздеть -->
 <div class="sheet" id="stripSheet">
   <div class="panel">
-    <h2>👗 Раздеть</h2>
-    <p class="sub">Загрузите фото — нейросеть уберёт одежду</p>
-    <div class="drop" id="stripDrop" onclick="pickImg('stripImg')">
-      <p>📷 Нажми, чтобы загрузить фото</p>
-      <input type="file" id="stripImg" accept="image/*" style="display:none" onchange="previewImg('stripImg','stripDrop')">
-    </div>
-    <button class="btn" id="stripBtn" onclick="runGen('strip','stripImg','')">Раздеть ✨</button>
+    <h2>👗 Раздеть</h2><p class="sub">Загрузите фото — нейросеть уберёт одежду</p>
+    <div class="drop" id="stripDrop" onclick="pickImg('stripImg')"><p>📷 Нажми, чтобы загрузить фото</p><input type="file" id="stripImg" accept="image/*" style="display:none" onchange="previewImg('stripImg','stripDrop')"></div>
+    <button class="btn" onclick="runGen('strip','stripImg','')">Раздеть ✨</button>
     <button class="btn ghost" onclick="closeSheet('stripSheet')">Отмена</button>
   </div>
 </div>
 
-<!-- Видео -->
 <div class="sheet" id="videoSheet">
   <div class="panel">
-    <h2>🎬 Видео</h2>
-    <p class="sub">Загрузите фото — получите AI-видео</p>
-    <div class="drop" id="videoDrop" onclick="pickImg('videoImg')">
-      <p>📷 Нажми, чтобы загрузить фото</p>
-      <input type="file" id="videoImg" accept="image/*" style="display:none" onchange="previewImg('videoImg','videoDrop')">
-    </div>
+    <h2>🎬 Видео</h2><p class="sub">Загрузите фото — получите AI-видео</p>
+    <div class="drop" id="videoDrop" onclick="pickImg('videoImg')"><p>📷 Нажми, чтобы загрузить фото</p><input type="file" id="videoImg" accept="image/*" style="display:none" onchange="previewImg('videoImg','videoDrop')"></div>
     <button class="btn" onclick="runGen('video','videoImg','')">Создать видео 🎬</button>
     <button class="btn ghost" onclick="closeSheet('videoSheet')">Отмена</button>
   </div>
 </div>
 
-<!-- Горячие шортс -->
 <div class="sheet" id="shortsSheet">
   <div class="panel">
-    <h2>🔥 Горячие шортс</h2>
-    <p class="sub">Опишите сцену — получите соблазнительное видео</p>
+    <h2>🔥 Горячие шортс</h2><p class="sub">Опишите сцену — получите соблазнительное видео</p>
     <textarea id="shortsPrompt" placeholder="Например: девушка на пляже, закат, медленное движение..."></textarea>
     <button class="btn" onclick="runGen('shorts','','shortsPrompt')">Создать шортс 🔥</button>
     <button class="btn ghost" onclick="closeSheet('shortsSheet')">Отмена</button>
   </div>
 </div>
 
-<!-- Замена лица -->
 <div class="sheet" id="faceSheet">
   <div class="panel">
-    <h2>🙂 Замена лица</h2>
-    <p class="sub">Фото донора + целевое фото</p>
+    <h2>🙂 Замена лица</h2><p class="sub">Фото донора + целевое фото</p>
     <p style="font-size:12px;color:var(--muted);margin-bottom:6px">Ваше лицо (донор):</p>
-    <div class="drop" id="faceDrop1" onclick="pickImg('faceImg1')">
-      <p>📷 Загрузить лицо</p>
-      <input type="file" id="faceImg1" accept="image/*" style="display:none" onchange="previewImg('faceImg1','faceDrop1')">
-    </div>
+    <div class="drop" id="faceDrop1" onclick="pickImg('faceImg1')"><p>📷 Загрузить лицо</p><input type="file" id="faceImg1" accept="image/*" style="display:none" onchange="previewImg('faceImg1','faceDrop1')"></div>
     <p style="font-size:12px;color:var(--muted);margin-bottom:6px">Целевое фото:</p>
-    <div class="drop" id="faceDrop2" onclick="pickImg('faceImg2')">
-      <p>📷 Целевое фото</p>
-      <input type="file" id="faceImg2" accept="image/*" style="display:none" onchange="previewImg('faceImg2','faceDrop2')">
-    </div>
+    <div class="drop" id="faceDrop2" onclick="pickImg('faceImg2')"><p>📷 Целевое фото</p><input type="file" id="faceImg2" accept="image/*" style="display:none" onchange="previewImg('faceImg2','faceDrop2')"></div>
     <button class="btn" onclick="runGen('faceswap','faceImg1','')">Поменять лицо 🙂</button>
     <button class="btn ghost" onclick="closeSheet('faceSheet')">Отмена</button>
   </div>
 </div>
 
-<!-- Поза -->
 <div class="sheet" id="poseSheet">
   <div class="panel">
-    <h2>🕺 Поза</h2>
-    <p class="sub">Загрузите фото и укажите желаемую позу</p>
-    <div class="drop" id="poseDrop" onclick="pickImg('poseImg')">
-      <p>📷 Загрузить фото</p>
-      <input type="file" id="poseImg" accept="image/*" style="display:none" onchange="previewImg('poseImg','poseDrop')">
-    </div>
+    <h2>🕺 Поза</h2><p class="sub">Загрузите фото и укажите желаемую позу</p>
+    <div class="drop" id="poseDrop" onclick="pickImg('poseImg')"><p>📷 Загрузить фото</p><input type="file" id="poseImg" accept="image/*" style="display:none" onchange="previewImg('poseImg','poseDrop')"></div>
     <textarea id="posePrompt" placeholder="Опишите позу: стоит спиной, лежит, сидит..."></textarea>
     <button class="btn" onclick="runGen('pose','poseImg','posePrompt')">Изменить позу 🕺</button>
     <button class="btn ghost" onclick="closeSheet('poseSheet')">Отмена</button>
   </div>
 </div>
 
-<!-- Свой промпт -->
 <div class="sheet" id="promptSheet">
   <div class="panel">
-    <h2>✨ Свой промпт</h2>
-    <p class="sub">Текст → фото любой сцены</p>
+    <h2>✨ Свой промпт</h2><p class="sub">Текст → фото любой сцены</p>
     <div class="row">
       <div class="chip on" onclick="setRatio(this,'9:16')">9:16</div>
       <div class="chip" onclick="setRatio(this,'1:1')">1:1</div>
@@ -310,22 +298,16 @@
   </div>
 </div>
 
-<!-- Костюм -->
 <div class="sheet" id="costumeSheet">
   <div class="panel">
-    <h2>🎭 Костюм</h2>
-    <p class="sub">Измените образ и наряд на фото</p>
-    <div class="drop" id="costumeDrop" onclick="pickImg('costumeImg')">
-      <p>📷 Загрузить фото</p>
-      <input type="file" id="costumeImg" accept="image/*" style="display:none" onchange="previewImg('costumeImg','costumeDrop')">
-    </div>
+    <h2>🎭 Костюм</h2><p class="sub">Измените образ и наряд на фото</p>
+    <div class="drop" id="costumeDrop" onclick="pickImg('costumeImg')"><p>📷 Загрузить фото</p><input type="file" id="costumeImg" accept="image/*" style="display:none" onchange="previewImg('costumeImg','costumeDrop')"></div>
     <textarea id="costumePrompt" placeholder="Опишите новый образ: latex dress, school uniform..."></textarea>
     <button class="btn" onclick="runGen('costume','costumeImg','costumePrompt')">Изменить образ 🎭</button>
     <button class="btn ghost" onclick="closeSheet('costumeSheet')">Отмена</button>
   </div>
 </div>
 
-<!-- Просмотр результата -->
 <div class="viewer" id="viewer">
   <div class="vbox">
     <img class="vimg" id="viewImg" src="" alt="">
@@ -337,44 +319,49 @@
 </div>
 
 <script>
-// ===================== ИНИЦИАЛИЗАЦИЯ =====================
 const tg = window.Telegram?.WebApp;
-if (tg) {
-  tg.ready();
-  tg.expand();
-  tg.setHeaderColor('#16101c');
-}
+if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor('#16101c'); }
 
 const UID = tg?.initDataUnsafe?.user?.id || 0;
 const USER = tg?.initDataUnsafe?.user || {};
 let balance = 0;
+let isAdmin = false;
 let currentRatio = '9:16';
 let lastResultUrl = '';
 let history = JSON.parse(localStorage.getItem('genHistory') || '[]');
 
-// Заполняем профиль
 document.getElementById('profName').textContent = [USER.first_name, USER.last_name].filter(Boolean).join(' ') || 'Пользователь';
 document.getElementById('profId').textContent = 'ID: ' + (UID || '—');
 
-// Загрузка баланса при старте
+// === Загрузка баланса + проверка админа ===
 async function loadBalance() {
   if (!UID) return;
   try {
     const r = await fetch('/balance?uid=' + UID);
     const d = await r.json();
     balance = d.balance || 0;
+    isAdmin = d.admin === true;
     updateBalanceUI();
   } catch(e) {}
 }
 loadBalance();
 
 function updateBalanceUI() {
-  document.getElementById('balVal').textContent = balance;
-  document.getElementById('payBalInner').textContent = balance;
-  document.getElementById('profBal').textContent = balance + ' генераций';
+  const balText = isAdmin ? '∞' : balance;
+  document.getElementById('balVal').textContent = balText;
+  document.getElementById('payBalInner').textContent = balText;
+  document.getElementById('profBal').textContent = isAdmin ? '∞ безлимит' : (balance + ' генераций');
+
+  if (isAdmin) {
+    document.getElementById('balPill').classList.add('admin-pill');
+    document.getElementById('balPill').innerHTML = '👑 <b style="color:var(--gold)">∞</b>';
+    document.getElementById('profAdminBadge').classList.remove('hidden');
+    document.getElementById('adminPanel').classList.remove('hidden');
+    loadAdminStats();
+  }
 }
 
-// ===================== НАВИГАЦИЯ =====================
+// === Навигация ===
 function showPage(name, btn) {
   ['main','history','profile'].forEach(p => {
     document.getElementById('page' + p.charAt(0).toUpperCase() + p.slice(1)).classList.toggle('hidden', p !== name);
@@ -382,99 +369,65 @@ function showPage(name, btn) {
   document.querySelectorAll('nav button').forEach(b => b.classList.remove('on'));
   btn.classList.add('on');
   if (name === 'history') renderHistory();
+  if (name === 'profile' && isAdmin) loadAdminStats();
 }
 
-// ===================== ШИТЫ =====================
 function openSheet(id) { document.getElementById(id).classList.add('open'); }
 function closeSheet(id) { document.getElementById(id).classList.remove('open'); }
-
 document.querySelectorAll('.sheet').forEach(s => {
   s.addEventListener('click', e => { if (e.target === s) s.classList.remove('open'); });
 });
 
-// ===================== ОПЛАТА =====================
+// === Оплата ===
 async function doPay(gens, usdt) {
   if (!UID) { showToast('Запустите через Telegram!'); return; }
-
+  if (isAdmin) { showToast('👑 У вас безлимит!'); closeSheet('paySheet'); return; }
   const btn = event.currentTarget;
   const orig = btn.innerHTML;
   btn.innerHTML = '<span class="spin"></span>Создаём счёт...';
   btn.style.pointerEvents = 'none';
-
   try {
     const res = await fetch('/api/buy', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({ uid: UID, gens: gens, usdt: usdt })
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ uid: UID, gens, usdt })
     });
     const data = await res.json();
-
     if (data.ok && data.url) {
       closeSheet('paySheet');
-      // Открываем оплату CryptoBot прямо внутри Telegram
-      if (tg) {
-        tg.openTelegramLink(data.url);
-      } else {
-        window.open(data.url, '_blank');
-      }
-      // Опрашиваем баланс каждые 3 сек (после оплаты обновится)
+      if (tg) tg.openTelegramLink(data.url);
+      else window.open(data.url, '_blank');
       const poll = setInterval(async () => {
-        const prev = balance;
-        await loadBalance();
-        if (balance > prev) {
-          clearInterval(poll);
-          showToast('✅ Начислено ' + gens + ' генераций!');
-        }
+        const prev = balance; await loadBalance();
+        if (balance > prev) { clearInterval(poll); showToast('✅ Начислено ' + gens + ' генераций!'); }
       }, 3000);
-      setTimeout(() => clearInterval(poll), 300000); // стоп через 5 мин
-    } else {
-      showToast('Ошибка: ' + (data.error || 'сервер недоступен'));
-    }
-  } catch(e) {
-    showToast('Ошибка соединения с сервером');
-  } finally {
-    btn.innerHTML = orig;
-    btn.style.pointerEvents = '';
-  }
+      setTimeout(() => clearInterval(poll), 300000);
+    } else { showToast('Ошибка: ' + (data.error || 'сервер недоступен')); }
+  } catch(e) { showToast('Ошибка соединения с сервером'); }
+  finally { btn.innerHTML = orig; btn.style.pointerEvents = ''; }
 }
 
-// ===================== ПРИГЛАШЕНИЕ =====================
 function shareInvite() {
-  const link = 'https://t.me/share/url?url=https://t.me/' + (tg?.initDataUnsafe?.user?.username || '') + '&text=Попробуй+Studio18+–+AI+генерации+18%2B';
+  const link = 'https://t.me/share/url?url=https://t.me/' + (USER.username || '') + '&text=Попробуй+Studio18';
   if (tg) tg.openTelegramLink(link);
   else navigator.clipboard?.writeText('Попробуй Studio18! ' + window.location.origin);
   showToast('Ссылка скопирована');
 }
 
-// ===================== ГЕНЕРАЦИЯ =====================
+// === Генерация ===
 async function runGen(tool, imgInputId, promptId) {
   if (!UID) { showToast('Запустите через Telegram!'); return; }
-  if (balance <= 0) {
-    showToast('Недостаточно генераций');
-    openSheet('paySheet');
-    return;
+  // Админ не проверяет баланс
+  if (!isAdmin && balance <= 0) {
+    showToast('Недостаточно генераций'); openSheet('paySheet'); return;
   }
-
   const prompt = promptId ? document.getElementById(promptId)?.value?.trim() : '';
   const imgInput = imgInputId ? document.getElementById(imgInputId) : null;
-
   let imageBase64 = null;
-  if (imgInput && imgInput.files && imgInput.files[0]) {
-    imageBase64 = await toBase64(imgInput.files[0]);
-  }
+  if (imgInput && imgInput.files && imgInput.files[0]) imageBase64 = await toBase64(imgInput.files[0]);
+  if (!prompt && !imageBase64 && ['strip','video','faceswap','pose','costume'].includes(tool)) { showToast('Загрузите фото!'); return; }
+  if (!prompt && tool === 'prompt') { showToast('Введите описание!'); return; }
 
-  if (!prompt && !imageBase64 && ['strip','video','faceswap','pose','costume'].includes(tool)) {
-    showToast('Загрузите фото!');
-    return;
-  }
-  if (!prompt && tool === 'prompt') {
-    showToast('Введите описание!');
-    return;
-  }
-
-  // Закрываем шит и показываем лоадер
   document.querySelectorAll('.sheet.open').forEach(s => s.classList.remove('open'));
-
   const loader = document.createElement('div');
   loader.id = 'genLoader';
   loader.style.cssText = 'position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.8);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px';
@@ -482,62 +435,31 @@ async function runGen(tool, imgInputId, promptId) {
   document.body.appendChild(loader);
 
   try {
-    const body = { uid: UID, tool: tool, prompt: prompt || 'high quality photo', ratio: currentRatio };
+    const body = { uid: UID, tool, prompt: prompt || 'high quality photo', ratio: currentRatio };
     if (imageBase64) body.image = imageBase64;
-
-    const res = await fetch('/gen', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(body)
-    });
+    const res = await fetch('/gen', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
     const data = await res.json();
-
     loader.remove();
-
-    if (data.error === 'no_balance') {
-      showToast('Недостаточно генераций');
-      openSheet('paySheet');
-      return;
-    }
-    if (data.error) {
-      showToast('Ошибка: ' + data.error);
-      return;
-    }
-    if (data.result) {
-      await loadBalance();
-      showResult(data.result, tool);
-      addToHistory(tool, data.result);
-    }
-  } catch(e) {
-    loader.remove();
-    showToast('Ошибка соединения');
-  }
+    if (data.error === 'no_balance') { showToast('Недостаточно генераций'); openSheet('paySheet'); return; }
+    if (data.error) { showToast('Ошибка: ' + data.error); return; }
+    if (data.result) { await loadBalance(); showResult(data.result, tool); addToHistory(tool, data.result); }
+  } catch(e) { loader.remove(); showToast('Ошибка соединения'); }
 }
 
-// ===================== РЕЗУЛЬТАТ =====================
 function showResult(url, tool) {
   lastResultUrl = url;
   const names = {strip:'Раздеть',video:'Видео',faceswap:'Замена лица',pose:'Поза',shorts:'Шортс',prompt:'Свой промпт',costume:'Костюм'};
   document.getElementById('viewTitle').textContent = '✅ ' + (names[tool] || 'Готово');
   document.getElementById('viewSub').textContent = 'Нажмите ⬇️, чтобы сохранить';
-  const img = document.getElementById('viewImg');
-  img.src = url;
-  img.style.display = '';
+  document.getElementById('viewImg').src = url;
   document.getElementById('viewer').classList.add('open');
 }
-
 function closeViewer() { document.getElementById('viewer').classList.remove('open'); }
-
 function downloadResult() {
   if (!lastResultUrl) return;
-  const a = document.createElement('a');
-  a.href = lastResultUrl;
-  a.download = 'studio18_' + Date.now() + '.jpg';
-  a.target = '_blank';
-  a.click();
+  const a = document.createElement('a'); a.href = lastResultUrl; a.download = 'studio18_' + Date.now() + '.jpg'; a.target = '_blank'; a.click();
 }
 
-// ===================== ИСТОРИЯ =====================
 function addToHistory(tool, url) {
   const names = {strip:'Раздеть',video:'Видео',faceswap:'Замена лица',pose:'Поза',shorts:'Шортс',prompt:'Свой промпт',costume:'Костюм'};
   const emojis = {strip:'👗',video:'🎬',faceswap:'🙂',pose:'🕺',shorts:'🔥',prompt:'✨',costume:'🎭'};
@@ -545,61 +467,66 @@ function addToHistory(tool, url) {
   if (history.length > 50) history = history.slice(0, 50);
   localStorage.setItem('genHistory', JSON.stringify(history));
 }
-
 function renderHistory() {
   const list = document.getElementById('histList');
-  if (!history.length) {
-    list.innerHTML = '<p style="text-align:center;color:var(--muted);padding:40px 0">Здесь появятся ваши генерации</p>';
-    return;
-  }
-  list.innerHTML = history.map((h, i) => `
-    <div class="item" onclick="showResult('${h.url}','${h.tool}')">
-      <div class="thumb">${h.emoji}</div>
-      <div class="meta">
-        <b>${h.name}</b>
-        <span>${new Date(h.ts).toLocaleString('ru')}</span>
-      </div>
-      <div class="st">Готово</div>
-    </div>
-  `).join('');
+  if (!history.length) { list.innerHTML = '<p style="text-align:center;color:var(--muted);padding:40px 0">Здесь появятся ваши генерации</p>'; return; }
+  list.innerHTML = history.map(h => `<div class="item" onclick="showResult('${h.url}','${h.tool}')"><div class="thumb">${h.emoji}</div><div class="meta"><b>${h.name}</b><span>${new Date(h.ts).toLocaleString('ru')}</span></div><div class="st">Готово</div></div>`).join('');
 }
 
-// ===================== УТИЛИТЫ =====================
-function showToast(msg) {
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 2800);
+// === Админ-функции ===
+async function loadAdminStats() {
+  if (!isAdmin) return;
+  try {
+    const r = await fetch('/api/admin/stats?uid=' + UID);
+    const d = await r.json();
+    document.getElementById('admUsers').textContent = d.users || 0;
+    document.getElementById('admGens').textContent = d.total_gens || 0;
+    document.getElementById('admPending').textContent = d.pending || 0;
+    document.getElementById('admRevenue').textContent = d.revenue || '0';
+  } catch(e) {}
 }
 
-function setRatio(el, val) {
-  currentRatio = val;
-  document.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
-  el.classList.add('on');
+async function adminGift() {
+  const targetUid = document.getElementById('admGiftUid').value.trim();
+  const n = parseInt(document.getElementById('admGiftN').value.trim());
+  if (!targetUid || !n) { showToast('Заполните поля'); return; }
+  try {
+    const r = await fetch('/api/admin/gift', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ admin_uid: UID, target_uid: parseInt(targetUid), gens: n })
+    });
+    const d = await r.json();
+    if (d.ok) showToast('✅ Начислено ' + n + ' генераций');
+    else showToast('Ошибка: ' + (d.error || ''));
+  } catch(e) { showToast('Ошибка сети'); }
 }
 
+async function adminBroadcast() {
+  const text = document.getElementById('admBroadcast').value.trim();
+  if (!text) { showToast('Введите текст'); return; }
+  try {
+    const r = await fetch('/api/admin/broadcast', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ admin_uid: UID, text })
+    });
+    const d = await r.json();
+    if (d.ok) showToast('✅ Отправлено: ' + (d.sent || 0));
+    else showToast('Ошибка: ' + (d.error || ''));
+  } catch(e) { showToast('Ошибка сети'); }
+}
+
+// === Утилиты ===
+function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2800); }
+function setRatio(el, val) { currentRatio = val; document.querySelectorAll('.chip').forEach(c => c.classList.remove('on')); el.classList.add('on'); }
 function pickImg(id) { document.getElementById(id).click(); }
-
 function previewImg(inputId, dropId) {
-  const input = document.getElementById(inputId);
-  const drop = document.getElementById(dropId);
+  const input = document.getElementById(inputId), drop = document.getElementById(dropId);
   if (!input.files[0]) return;
   const reader = new FileReader();
-  reader.onload = e => {
-    drop.innerHTML = `<img src="${e.target.result}"><p>Нажми, чтобы изменить</p>`;
-    drop.onclick = () => input.click();
-  };
+  reader.onload = e => { drop.innerHTML = `<img src="${e.target.result}"><p>Нажми, чтобы изменить</p>`; drop.onclick = () => input.click(); };
   reader.readAsDataURL(input.files[0]);
 }
-
-function toBase64(file) {
-  return new Promise((res, rej) => {
-    const r = new FileReader();
-    r.onload = e => res(e.target.result);
-    r.onerror = rej;
-    r.readAsDataURL(file);
-  });
-}
+function toBase64(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = e => res(e.target.result); r.onerror = rej; r.readAsDataURL(file); }); }
 </script>
 </body>
 </html>
